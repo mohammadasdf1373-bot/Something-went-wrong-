@@ -40,7 +40,7 @@ export default function App() {
   }
   function downloadInBrowser() {
     if (!result) return;
-    const url = URL.createObjectURL(new Blob([result], { type: 'application/dxf' }));
+    const url = URL.createObjectURL(new Blob([result.slice().buffer as ArrayBuffer], { type: 'application/dxf' }));
     const a = document.createElement('a'); a.href = url; a.download = outputName; a.click(); URL.revokeObjectURL(url);
   }
   return <main className="app">
