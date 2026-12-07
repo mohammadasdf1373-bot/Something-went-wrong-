@@ -6,6 +6,7 @@ type Status = 'idle' | 'working' | 'done' | 'error';
 
 export default function App() {
   const inputRef = useRef<HTMLInputElement>(null);
+  const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [fileName, setFileName] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [message, setMessage] = useState('یک فایل نقشه انتخاب کنید.');
@@ -13,8 +14,16 @@ export default function App() {
   const [result, setResult] = useState<Uint8Array | null>(null);
   const [outputName, setOutputName] = useState('');
 
+  function stopProgressTimer() {
+    if (progressTimerRef.current !== null) {
+      clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
+    }
+  }
+
   async function convert(file?: File) {
     if (!file) return;
+    stopProgressTimer();
     if (!file.name.toLowerCase().endsWith('.dwg')) {
       setStatus('error');
       setMessage('فرمت فایل انتخاب‌شده پشتیبانی نمی‌شود.');
@@ -26,16 +35,20 @@ export default function App() {
     setProgress(5);
     setStatus('working');
     setMessage('در حال آماده‌سازی نقشه…');
+    progressTimerRef.current = setInterval(() => {
+      setProgress(current => current < 84 ? Math.min(84, current + 1) : current);
+    }, 550);
 
     const worker = new Worker(new URL('./dwg.worker.ts', import.meta.url), { type: 'module' });
 
     worker.onmessage = (event: MessageEvent) => {
       const data = event.data;
       if (data.type === 'progress') {
-        setProgress(data.value);
+        setProgress(current => Math.max(current, data.value));
         setMessage(data.message);
       }
       if (data.type === 'success') {
+        stopProgressTimer();
         setResult(new Uint8Array(data.bytes));
         const name = file.name.replace(/\.dwg$/i, '') + '.dxf';
         setOutputName(name);
@@ -45,6 +58,7 @@ export default function App() {
         worker.terminate();
       }
       if (data.type === 'error') {
+        stopProgressTimer();
         setStatus('error');
         setMessage(data.message || 'آماده‌سازی نقشه انجام نشد.');
         worker.terminate();
@@ -52,6 +66,7 @@ export default function App() {
     };
 
     worker.onerror = () => {
+      stopProgressTimer();
       setStatus('error');
       setMessage('در پردازش نقشه مشکلی رخ داد. لطفاً فایل دیگری را آزمایش کنید.');
       worker.terminate();
@@ -61,6 +76,7 @@ export default function App() {
       const bytes = await file.arrayBuffer();
       worker.postMessage({ type: 'convert', fileName: file.name, bytes }, [bytes]);
     } catch {
+      stopProgressTimer();
       setStatus('error');
       setMessage('خواندن فایل انتخاب‌شده ممکن نشد.');
       worker.terminate();
