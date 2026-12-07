@@ -20,7 +20,9 @@ function hasAsciiAtStart(bytes: Uint8Array, value: string): boolean {
 }
 
 function hasAsciiAtEnd(bytes: Uint8Array, value: string): boolean {
-  const start = bytes.length - value.length;
+  let end = bytes.length;
+  while (end > 0 && (bytes[end - 1] === 10 || bytes[end - 1] === 13 || bytes[end - 1] === 32 || bytes[end - 1] === 9)) end--;
+  const start = end - value.length;
   if (start < 0) return false;
   for (let i = 0; i < value.length; i++) {
     if (bytes[start + i] !== value.charCodeAt(i)) return false;
