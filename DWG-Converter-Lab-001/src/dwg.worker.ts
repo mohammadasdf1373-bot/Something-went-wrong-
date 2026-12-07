@@ -72,7 +72,9 @@ self.onmessage = async (event: MessageEvent) => {
       throw new Error('اطلاعات نقشه خروجی ناقص است و نمی‌توان آن را باز کرد.');
     }
 
-    const transferable = output.slice().buffer;
+    // FS.readFile already returns an owned Uint8Array; transfer its backing buffer
+    // instead of duplicating a potentially very large DXF output in memory.
+    const transferable = output.buffer as ArrayBuffer;
     self.postMessage({ type: 'success', bytes: transferable }, [transferable]);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
